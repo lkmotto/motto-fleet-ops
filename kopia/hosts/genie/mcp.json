@@ -1,0 +1,16 @@
+{
+  "type": "stdio",
+  "command": "C:\\Users\\Genie\\Python314\\Scripts\\kopia-mcp.exe",
+  "args": [],
+  "env": {
+    "KOPIA_BINARY": "C:\\Users\\Genie\\kopia\\kopia-0.23.1-windows-x64\\kopia.exe",
+    "KOPIA_CONFIG_PATH": "C:\\Users\\Genie\\.factory\\kopia\\repository.config",
+    "KOPIA_PASSWORD": "SEE pw.txt",
+    "KOPIA_MCP_ALLOW_RESTORE": "1",
+    "KOPIA_MCP_SNAPSHOT_TIMEOUT": "3600",
+    "KOPIA_MCP_TIMEOUT": "120",
+    "KOPIA_CACHE_DIRECTORY": "C:\\Users\\Genie\\.factory\\kopia\\cache",
+    "KOPIA_LOG_DIR": "C:\\Users\\Genie\\.factory\\kopia\\logs"
+  },
+  "disabled": false
+}
