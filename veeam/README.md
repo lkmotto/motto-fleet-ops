@@ -1,20 +1,7 @@
-# Veeam (OS-image layer)
+# Superseded — do not use
 
-Veeam Agent for the Motto fleet. $0 Community Edition. Covers Windows identity: ACLs, AppX registration, registry. Pair with Kopia (file-level) + System Restore (short OS hop).
+Veeam was removed 2026-12-06. Reason: standalone Agent job creation is GUI-only, and MCP controls only VBR-managed deployments (needs a VBR server), which is heavier than warranted for 3-4 desktops.
 
-## Install
+**Current stack:** Kopia (file-level, MCP) + System Restore (OS-level, `Checkpoint-Computer`).
 
-```powershell
-iwr https://raw.githubusercontent.com/lkmotto/motto-fleet-ops/main/veeam/fleet-install-veeam.ps1 -OutFile .\fleet-install-veeam.ps1
-pwsh -File .\fleet-install-veeam.ps1
-# Then: Veeam Agent > Configure Backup > Entire Computer > D:\VeeamRepo (or C:\VeeamRepo) > Create
-```
-
-## Fleet status (2026-12-06)
-
-| Host | IP | Veeam Agent | Repo | Image |
-|---|---|---|---|---|
-| Legion | 192.168.1.111 | 13.2.0.151 installed, service running | `D:\VeeamRepo` (836GB free) | job pending GUI click |
-| mottoserver | 192.168.1.115 | pending | `D:\VeeamRepo` | pending |
-| genie | 192.168.1.117 | pending | `C:\VeeamRepo` | pending |
-| ms01 | 192.168.1.120 | unreachable | — | — |
+This folder is kept for posterity. New OS-image needs go in a new topic under `docs/topics/` if they become scriptable (e.g. VBR-managed, Macrium, or nuclear `dism.exe /Online /Cleanup-Image`).
