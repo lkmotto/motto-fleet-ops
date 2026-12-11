@@ -1,0 +1,57 @@
+# LAN Network Index — Motto Fleet
+_Last verified: 2026-12-11 (Legion discovery sweep). Source of truth for hosts/paths below is this file + `inventory.ini`. Re-run `ansible-playbook health.yml` to re-verify; `repair.yml` restores drift._
+
+## Hosts
+
+| Host | LAN IP | Tailscale | SSH user | RustDesk ID | Role |
+|---|---|---|---|---|---|
+| legion | 192.168.1.111 (also 192.168.68.58) | 100.122.151.32 | lkmot | 225744225 | Workstation + file server, Ansible control (WSL Debian) |
+| mottoserver-7hp4mc4 | 192.168.1.115 | 100.71.180.8 | MottoServer | present, ID unverified | **TOTAL server** |
+| bsbff4-geniemotto | 192.168.1.117 (also 192.168.68.51) | 100.66.97.19 | genie | 295889790 | Workstation (TOTAL client) |
+| ms01 | 192.168.1.120 last known; Tailscale 100.121.97.11 offline (last seen 1d before 2026-12-11) | 100.121.97.11 | lkmot | unknown | Workstation (TOTAL client) — **OFFLINE at index time** |
+| unknown .140 | 192.168.1.140 | — | — | — | SSH/22 open only, no DNS. Identify at next physical visit, then add here. |
+| router/gateway | 192.168.1.254 | — | — | — | LAN gateway (ARP only) |
+
+Tailscale tailnet also lists (offline unless noted): glkvm-1 100.110.251.53, office-projector, cbdesktop*, pr-proot, xiaomi-15-ultra. Full list: `tailscale status` on any host.
+
+## TOTAL (a la mode) — passwordless LAN access
+
+Server: **mottoserver-7hp4mc4 (192.168.1.115)**, policy `ForceGuest=1`, `LimitBlankPasswordUse=0`, Guest active/no password.
+
+| Share (SMB path) | Server path | Who |
+|---|---|---|
+| \\\\192.168.1.115\TOTAL Data Share | C:\Users\Public\Documents\a la mode | Everyone: Change; NTFS Everyone: Full |
+| \\\\192.168.1.115\TOTAL Program Share | C:\a la mode\TOTAL | Everyone: Change; NTFS Everyone: Full |
+| \\\\MottoServer-7HP4MC4\TOTAL Data Share | (same, by name — also has blank Guest cred) | same |
+
+Clients (legion, bsbff4 done; ms01 pending power-on): `AllowInsecureGuestAuth=1` + saved blank-password **Guest** credentials for both `192.168.1.115` and `MottoServer-7HP4MC4` (primed in the interactive logon session — Credential Manager cannot be saved from SSH). No other saved credentials for 192.168.1.115 may exist; wrong-user entries (lkmot/genie) break access.
+
+## SMB file shares by host
+
+- **legion**: Motto-Workfiles, Immich (D:\Immich), ALAMode-Reports, Appraisal-Creds, TaildropShared (D:\TaildropShared) + ADMIN$/C$/D$
+- **mottoserver**: TOTAL Data/Program (above), TaildropShared (D:\TaildropShared), Users (C:\Users) + ADMIN$/C$/D$
+- **bsbff4**: GenieDownloads (C:\Users\genie\Downloads), TaildropShared + ADMIN$/C$
+
+## Remote access paths (in order)
+
+1. **LAN direct** — SMB 445, SSH 22, RDP 3389, WinRM 5986 (MottoServer HTTPS) on 192.168.1.0/24
+2. **Tailscale** — 100.122.151.32 legion, 100.71.180.8 mottoserver, 100.66.97.19 bsbff4, 100.121.97.11 ms01
+3. **RustDesk** — IDs in host table (desktop/UI work; legion self-hosts hbbs/hbbr)
+
+## Services that must stay up (Ansible health enforces)
+
+LanmanServer, LanmanWorkstation, sshd, RustDesk, Tailscale — Automatic + Running on every host. WinRM: Automatic on mottoserver (HTTPS 5986) + legion; stopped on bsbff4 (not used there).
+
+## Run/deploy
+
+```
+# From WSL Debian on Legion (/root/.venvs/ansible):
+cd /mnt/c/Users/lkmot/motto-fleet-ops/ansible
+export ANSIBLE_COLLECTIONS_PATH=/root/.venvs/ansible/share/ansible/collections
+ansible-playbook health.yml -i inventory.ini                # read-only verify
+ansible-playbook repair.yml -i inventory.ini                 # fix drift (idempotent)
+```
+Monitor: scheduled task `LanHealthMonitor` on Legion every 15 min → health, auto-repair on failure, log `C:\Users\lkmot\.factory\logs\lan-monitor.log`.
+
+## Add a host
+Add a line under [fleet_ssh] in inventory.ini (+ groups), add its row above, run health, then repair.

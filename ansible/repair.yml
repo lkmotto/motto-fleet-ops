@@ -1,0 +1,48 @@
+---
+- name: Repair LAN drift (idempotent)
+  hosts: windows:!mottoserver_winrm
+  gather_facts: false
+  tasks:
+    - name: Restore core services to Automatic+Running (best effort over SSH)
+      ansible.windows.win_shell: |
+        foreach ($s in 'LanmanServer','LanmanWorkstation','sshd','RustDesk','Tailscale') {
+          try { Set-Service $s -StartupType Automatic -ErrorAction Stop } catch { "SET $s : $($_.Exception.Message)" }
+          try { Start-Service $s -ErrorAction Stop; "$s Running" } catch { "$s : $($_.Exception.Message)" }
+        }
+      register: svc_fix
+      changed_when: false
+    - name: TOTAL server - enforce passwordless policy
+      ansible.windows.win_shell: |
+        Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name ForceGuest -Value 1 -Type DWord
+        Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name LimitBlankPasswordUse -Value 0 -Type DWord
+        net user Guest /active:yes | Out-Null
+        Restart-Service LanmanServer -Force -ErrorAction Continue
+        $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name ForceGuest,LimitBlankPasswordUse
+        "ForceGuest=$($lsa.ForceGuest) LimitBlankPasswordUse=$($lsa.LimitBlankPasswordUse)"
+      register: lsa_fix
+      changed_when: false
+      when: inventory_hostname in groups['total_servers']
+    - name: TOTAL clients - allow insecure guest auth
+      ansible.windows.win_shell: |
+        $p = 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters'
+        New-ItemProperty -Path $p -Name AllowInsecureGuestAuth -Value 1 -PropertyType DWord -Force | Out-Null
+        "AllowInsecureGuestAuth=$((Get-ItemProperty -Path $p -Name AllowInsecureGuestAuth).AllowInsecureGuestAuth)"
+      changed_when: false
+      when: inventory_hostname in groups['total_clients']
+    - name: Purge non-Guest saved creds for TOTAL server
+      ansible.windows.win_shell: |
+        $targets = @('Domain:target=192.168.1.115','Domain:target=MottoServer-7HP4MC4','Domain:target=mottoserver-7hp','Domain:target=mottoserver-pc')
+        foreach ($t in $targets) {
+          $out = cmdkey /list 2>&1 | Out-String
+          if ($out -match [regex]::Escape($t)) {
+            if ($out -notmatch 'User:\s*Guest') { cmdkey /delete:"$t" 2>&1 | Out-Null; "deleted $t (non-Guest)" } else { "kept $t (Guest)" }
+          }
+        }
+        "purge scan done"
+      changed_when: false
+      when: inventory_hostname in groups['total_clients']
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          - "[{{ inventory_hostname }}] SVC: {{ svc_fix.stdout_lines | join(' | ') }}"
+          - "Blank-Guest priming needs an interactive logon session (cannot save from SSH) - see NETWORK-INDEX.md priming script pattern."
