@@ -1,0 +1,40 @@
+---
+- name: TOTAL passwordless-LAN baseline (READ-ONLY pilot)
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Host identity
+      ansible.windows.win_shell: |
+        hostname; whoami
+      register: ident
+      changed_when: false
+    - name: Server policy ForceGuest / LimitBlankPasswordUse
+      ansible.windows.win_shell: |
+        $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name ForceGuest,LimitBlankPasswordUse -ErrorAction SilentlyContinue
+        "ForceGuest=$($lsa.ForceGuest) LimitBlankPasswordUse=$($lsa.LimitBlankPasswordUse)"
+      register: lsa
+      changed_when: false
+    - name: Client guest auth AllowInsecureGuestAuth
+      ansible.windows.win_shell: |
+        $v = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters' -Name AllowInsecureGuestAuth -ErrorAction SilentlyContinue).AllowInsecureGuestAuth
+        "AllowInsecureGuestAuth=$v"
+      register: guest
+      changed_when: false
+    - name: SMB shares (TOTAL)
+      ansible.windows.win_shell: |
+        Get-SmbShare -ErrorAction SilentlyContinue | Where-Object Name -match 'TOTAL' | ForEach-Object { "$($_.Name) -> $($_.Path)" }
+      register: shares
+      changed_when: false
+    - name: Stored LAN credentials (cmdkey targets only)
+      ansible.windows.win_shell: |
+        cmdkey /list | Select-String -Pattern '192\.168\.1\.115|MottoServer-7HP4MC4' | ForEach-Object { $_.Line.Trim() }
+      register: creds
+      changed_when: false
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          - "IDENT: {{ ident.stdout_lines | join(' | ') }}"
+          - "LSA: {{ lsa.stdout_lines | join(' | ') }}"
+          - "GUEST: {{ guest.stdout_lines | join(' | ') }}"
+          - "SHARES: {{ shares.stdout_lines | join(' | ') }}"
+          - "CREDS115: {{ creds.stdout_lines | join(' | ') if creds.stdout_lines else '(none)' }}"
