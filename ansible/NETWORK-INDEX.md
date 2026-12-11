@@ -28,7 +28,7 @@ Clients (legion, bsbff4 done; ms01 pending power-on): `AllowInsecureGuestAuth=1`
 
 ## SMB file shares by host
 
-- **legion** (`guest_servers` group — passwordless Guest like MottoServer): Motto-Workfiles, Immich (D:\Immich), ALAMode-Reports, Appraisal-Creds, TaildropShared (D:\TaildropShared) + ADMIN$/C$/D$. Policy: `ForceGuest=1`, `LimitBlankPasswordUse=0`, Guest active, `SeNetworkLogonRight` includes Everyone/Guests and `SeDenyNetworkLogonRight` empty (missing this = error 1385, shares look vanished). Shares: Everyone Full. Clients prime blank Guest for `192.168.1.111` + `Legion` and must have NO non-Guest saved creds for 111/Legion.
+- **legion** (`guest_servers` group — passwordless Guest like MottoServer): Motto-Workfiles, Immich (D:\Immich), ALAMode-Reports, Appraisal-Creds, TaildropShared (D:\TaildropShared) + ADMIN$/C$/D$. Policy: `ForceGuest=1`, `LimitBlankPasswordUse=0`, Guest active, `SeNetworkLogonRight` includes Everyone/Guests and `SeDenyNetworkLogonRight` empty (missing this = error 1385, shares look vanished). Shares: Everyone Full. Legion mapped drives (persistent, repair recreates): `F:` = `\\Legion\Appraisal-Creds`, `R:` = `\\Legion\ALAMode-Reports`, `W:` = `\\Legion\Motto-Workfiles`. Clients prime blank Guest for `192.168.1.111` + `Legion` and must have NO non-Guest saved creds for 111/Legion.
 - **mottoserver**: TOTAL Data/Program (above), TaildropShared (D:\TaildropShared), Users (C:\Users) + ADMIN$/C$/D$
 - **bsbff4**: GenieDownloads (C:\Users\genie\Downloads), TaildropShared + ADMIN$/C$
 

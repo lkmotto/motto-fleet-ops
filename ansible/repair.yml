@@ -64,6 +64,14 @@
         "purge scan done"
       changed_when: false
       when: inventory_hostname in groups['total_clients'] or inventory_hostname == 'bsbff4'
+    - name: Legion mapped drives F/R/W (persistent, self-healing)
+      ansible.windows.win_shell: |
+        net use F: \\Legion\Appraisal-Creds /persistent:yes 2>&1 | Out-String
+        net use R: \\Legion\ALAMode-Reports /persistent:yes 2>&1 | Out-String
+        net use W: \\Legion\Motto-Workfiles /persistent:yes 2>&1 | Out-String
+        foreach ($d in 'F','R','W') { "$d`: $(Test-Path -LiteralPath ($d + ':\'))" }
+      changed_when: false
+      when: inventory_hostname == 'legion'
     - name: Report
       ansible.builtin.debug:
         msg:
