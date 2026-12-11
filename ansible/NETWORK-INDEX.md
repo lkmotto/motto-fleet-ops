@@ -55,5 +55,7 @@ Monitor: scheduled task `LanHealthMonitor` on Legion every 15 min → health, au
 
 ## RULE (2026-12-11 lesson): no new saved network login / local auth without updating this index + Ansible first. Undocumented local auths caused the SMB/TOTAL outage (error 1385 + stale cmdkey collisions).
 
+ms01 onboarding PENDING VERIFICATION: Ansible baseline consulted 2026-12-11 evening - inventory 192.168.1.120 / TS 100.121.97.11 both unreachable (LAN sweep found only .111/.115/.117/.140 SSH; .140 rejects fleet keys, is not ms01). If ms01 was powered on, confirm its current IP/hostname at the machine (DHCP may differ), update inventory.ini, then run: ansible-playbook health.yml --limit ms01, then repair.yml --limit ms01, then prime blank-Guest in its interactive logon (scripts/prime-guest-credentials.ps1 via at-logon task). Do not guess IP.
+
 ## Add a host
 Add a line under [fleet_ssh] in inventory.ini (+ groups), add its row above, run health, then repair.
