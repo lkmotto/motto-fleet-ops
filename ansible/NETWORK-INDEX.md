@@ -53,5 +53,7 @@ ansible-playbook repair.yml -i inventory.ini                 # fix drift (idempo
 ```
 Monitor: scheduled task `LanHealthMonitor` on Legion every 15 min → health, auto-repair on failure, log `C:\Users\lkmot\.factory\logs\lan-monitor.log`.
 
+## RULE (2026-12-11 lesson): no new saved network login / local auth without updating this index + Ansible first. Undocumented local auths caused the SMB/TOTAL outage (error 1385 + stale cmdkey collisions).
+
 ## Add a host
 Add a line under [fleet_ssh] in inventory.ini (+ groups), add its row above, run health, then repair.
