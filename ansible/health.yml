@@ -13,10 +13,11 @@
         Get-Service LanmanServer,LanmanWorkstation,sshd,RustDesk,Tailscale -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$($_.Status)/$($_.StartType)" }
       register: svc
       changed_when: false
-    - name: TOTAL server policy
+    - name: Guest server policy (ForceGuest/blank + Guest active)
       ansible.windows.win_shell: |
         $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name ForceGuest,LimitBlankPasswordUse -ErrorAction SilentlyContinue
-        "ForceGuest=$($lsa.ForceGuest) LimitBlankPasswordUse=$($lsa.LimitBlankPasswordUse)"
+        $g = (net user Guest 2>&1 | Select-String 'Account active') -replace '\s+',' '
+        "ForceGuest=$($lsa.ForceGuest) LimitBlankPasswordUse=$($lsa.LimitBlankPasswordUse) | $g"
       register: lsa
       changed_when: false
     - name: Client guest auth
@@ -25,14 +26,14 @@
         "AllowInsecureGuestAuth=$v"
       register: guest
       changed_when: false
-    - name: TOTAL shares present
+    - name: All SMB shares
       ansible.windows.win_shell: |
-        Get-SmbShare -ErrorAction SilentlyContinue | Where-Object Name -match 'TOTAL' | ForEach-Object { "$($_.Name) -> $($_.Path)" }
+        Get-SmbShare -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^[A-Z]\$$|^ADMIN|^IPC' } | ForEach-Object { "$($_.Name) -> $($_.Path)" }
       register: shares
       changed_when: false
-    - name: Bad saved creds for TOTAL server (must be Guest only)
+    - name: Stored LAN credentials (115 + 111, Guest only expected)
       ansible.windows.win_shell: |
-        cmdkey /list | Select-String -Pattern '192\.168\.1\.115|MottoServer-7HP4MC4' | ForEach-Object { $_.Line.Trim() }
+        cmdkey /list | Select-String -Pattern '192\.168\.1\.(115|111)|MottoServer-7HP4MC4|target=Legion\b' | ForEach-Object { $_.Line.Trim() }
       register: creds
       changed_when: false
     - name: Report
@@ -43,4 +44,4 @@
           - "[{{ inventory_hostname }}] LSA: {{ lsa.stdout_lines | join(' | ') }}"
           - "[{{ inventory_hostname }}] GUEST: {{ guest.stdout_lines | join(' | ') }}"
           - "[{{ inventory_hostname }}] SHARES: {{ shares.stdout_lines | join(' | ') }}"
-          - "[{{ inventory_hostname }}] CREDS115: {{ creds.stdout_lines | join(' | ') if creds.stdout_lines else '(none)' }}"
+          - "[{{ inventory_hostname }}] CREDS: {{ creds.stdout_lines | join(' | ') if creds.stdout_lines else '(none)' }}"

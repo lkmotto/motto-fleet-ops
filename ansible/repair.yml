@@ -11,28 +11,51 @@
         }
       register: svc_fix
       changed_when: false
-    - name: TOTAL server - enforce passwordless policy
+    - name: Guest servers - enforce passwordless policy + network logon right (error 1385 guard)
       ansible.windows.win_shell: |
-        Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name ForceGuest -Value 1 -Type DWord
-        Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name LimitBlankPasswordUse -Value 0 -Type DWord
+        $lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
+        Set-ItemProperty -Path $lsaPath -Name ForceGuest -Value 1 -Type DWord
+        Set-ItemProperty -Path $lsaPath -Name LimitBlankPasswordUse -Value 0 -Type DWord
         net user Guest /active:yes | Out-Null
+        # secedit: SeNetworkLogonRight includes Everyone/Guests, SeDenyNetworkLogonRight empty
+        $inf = "$env:TEMP\fleet-rights.inf"; $sec = "$env:TEMP\fleet-rights.sdb"
+        secedit /export /cfg $inf /quiet
+        if (Test-Path $inf) {
+          $lines = Get-Content -LiteralPath $inf; $out = @(); $inPriv = $false; $haveNetwork = $false
+          foreach ($ln in $lines) {
+            if ($ln -match '^\[Privilege Rights\]') { $inPriv = $true; $out += $ln; continue }
+            if ($inPriv -and $ln -match '^\[') { $inPriv = $false }
+            if ($inPriv -and $ln -match '^SeNetworkLogonRight\s*=') { $out += 'SeNetworkLogonRight = *S-1-1-0,*S-1-5-32-544,*S-1-5-32-545,*S-1-5-32-551,*S-1-5-32-546'; $haveNetwork = $true; continue }
+            if ($inPriv -and $ln -match '^SeDenyNetworkLogonRight\s*=') { $out += 'SeDenyNetworkLogonRight = '; continue }
+            $out += $ln
+          }
+          if ($inPriv -and -not $haveNetwork) { $out += 'SeNetworkLogonRight = *S-1-1-0,*S-1-5-32-544,*S-1-5-32-545,*S-1-5-32-551,*S-1-5-32-546' }
+          Set-Content -LiteralPath $inf -Value $out -Encoding ASCII
+          secedit /configure /db $sec /cfg $inf /areas USER_RIGHTS /quiet
+        }
         Restart-Service LanmanServer -Force -ErrorAction Continue
-        $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name ForceGuest,LimitBlankPasswordUse
+        $lsa = Get-ItemProperty -Path $lsaPath -Name ForceGuest,LimitBlankPasswordUse
         "ForceGuest=$($lsa.ForceGuest) LimitBlankPasswordUse=$($lsa.LimitBlankPasswordUse)"
       register: lsa_fix
       changed_when: false
-      when: inventory_hostname in groups['total_servers']
+      when: inventory_hostname in groups['guest_servers']
+    - name: Legion file shares - Everyone Full (Motto-Workfiles/Reports/Creds/Immich)
+      ansible.windows.win_shell: |
+        foreach ($n in @('Motto-Workfiles','ALAMode-Reports','Appraisal-Creds','Immich','TaildropShared')) {
+          try { Grant-SmbShareAccess -Name $n -AccountName 'Everyone' -AccessRight Full -Force -ErrorAction Stop | Out-Null; "SHARE $n Everyone Full" } catch { "SHARE $n ERR $($_.Exception.Message)" }
+        }
+      changed_when: false
+      when: inventory_hostname == 'legion'
     - name: TOTAL clients - allow insecure guest auth
       ansible.windows.win_shell: |
         $p = 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters'
         New-ItemProperty -Path $p -Name AllowInsecureGuestAuth -Value 1 -PropertyType DWord -Force | Out-Null
         "AllowInsecureGuestAuth=$((Get-ItemProperty -Path $p -Name AllowInsecureGuestAuth).AllowInsecureGuestAuth)"
       changed_when: false
-      when: inventory_hostname in groups['total_clients']
-    - name: Purge non-Guest saved creds for TOTAL server
+      when: inventory_hostname in groups['total_clients'] or inventory_hostname == 'bsbff4'
+    - name: Purge non-Guest saved creds for 115 + 111
       ansible.windows.win_shell: |
-        $targets = @('Domain:target=192.168.1.115','Domain:target=MottoServer-7HP4MC4','Domain:target=mottoserver-7hp','Domain:target=mottoserver-pc')
-        foreach ($t in $targets) {
+        foreach ($t in @('Domain:target=192.168.1.115','Domain:target=MottoServer-7HP4MC4','Domain:target=mottoserver-7hp','Domain:target=192.168.1.111','Domain:target=Legion')) {
           $out = cmdkey /list 2>&1 | Out-String
           if ($out -match [regex]::Escape($t)) {
             if ($out -notmatch 'User:\s*Guest') { cmdkey /delete:"$t" 2>&1 | Out-Null; "deleted $t (non-Guest)" } else { "kept $t (Guest)" }
@@ -40,9 +63,9 @@
         }
         "purge scan done"
       changed_when: false
-      when: inventory_hostname in groups['total_clients']
+      when: inventory_hostname in groups['total_clients'] or inventory_hostname == 'bsbff4'
     - name: Report
       ansible.builtin.debug:
         msg:
           - "[{{ inventory_hostname }}] SVC: {{ svc_fix.stdout_lines | join(' | ') }}"
-          - "Blank-Guest priming needs an interactive logon session (cannot save from SSH) - see NETWORK-INDEX.md priming script pattern."
+          - "Blank-Guest priming needs an interactive logon session (cannot save from SSH) - at-logon task LanPrimeCredentials runs scripts/prime-guest-credentials.ps1."
