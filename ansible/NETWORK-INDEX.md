@@ -67,5 +67,8 @@ UPDATE 2026-12-11 (ms01 onboarded via Polar; Jetpack = extender segment, not sep
 - Interactive priming: prime-guest-credentials.ps1 deployed to C:\Users\Public\ on ms01; LanPrimeCredentials at-logon task registered (Ready). SSH-session share tests deny (expected, like 117); interactive proof at ms01 next real logon.
 - JETPACK TOPOLOGY: extender segment 192.168.68.0/24, gateway 192.168.68.1 MAC 30-de-4b-3e-78-5c, ms01 WiFi 192.168.68.64. Tailscale ping Legion->ms01 relays via 192.168.1.96 (extender uplink IP on main LAN). Treat .96 as extender uplink, not a host.
 - MONITORING (lan-monitor.ps1, headless, alert-only for Jetpack): (1) tailscale ping 100.121.97.11 must pong; (2) SSH self-report from ms01 must show 192.168.68.64. No desktop control, no auto-changes on Jetpack segment.
+UPDATE 2026-12-11 late (Genie UI fix + ms01 model):
+- GENIE 117 File UI: FIXED at hive level. Interactive scheduled task in Genie's real session wrote HKCU\Network F/R/W (previously empty - the root cause), drives OK reads 5/786/39, Explorer restarted (new PID). Polar/RustDesk attempt stalled (21.55cr, stopped); SSH interactive-task route worked without desktop typing. User to eyeball File UI visually.
+- MS01 Factory default model: sessionDefaultSettings.model + specModeModel = custom:muse-ember-1.1---META-0; appended missing 1.1 customModels entry (mirrors Legion); backup settings.json.bak-muse11; doppler helper present on ms01.
 ## Add a host
 Add a line under [fleet_ssh] in inventory.ini (+ groups), add its row above, run health, then repair.
