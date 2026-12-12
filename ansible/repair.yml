@@ -1,4 +1,4 @@
----
+﻿---
 - name: Repair LAN drift (idempotent)
   hosts: windows:!mottoserver_winrm
   gather_facts: false
@@ -75,5 +75,5 @@
     - name: Report
       ansible.builtin.debug:
         msg:
-          - "[{{ inventory_hostname }}] SVC: {{ svc_fix.stdout_lines | join(' | ') }}"
+          - "[{{ inventory_hostname }}] SVC: {{ svc_fix.stdout_lines | default([]) | join(' | ') }}"
           - "Blank-Guest priming needs an interactive logon session (cannot save from SSH) - at-logon task LanPrimeCredentials runs scripts/prime-guest-credentials.ps1."

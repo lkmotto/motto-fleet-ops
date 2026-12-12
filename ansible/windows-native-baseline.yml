@@ -1,0 +1,77 @@
+---
+- name: Windows native baseline (PowerShell 7, long paths, Developer Mode)
+  hosts: windows:!mottoserver_winrm
+  gather_facts: false
+  tasks:
+    - name: Check for a working PowerShell 7 (stub-aware)
+      ansible.windows.win_shell: |
+        $ver = ''
+        try { $c = Get-Command pwsh -ErrorAction Stop; $ver = (& $c.Source --version 2>&1 | Select-Object -First 1) } catch { }
+        if ($ver -match 'PowerShell 7') { "PWSH_PRESENT: $ver" } else { "PWSH_NOT_FOUND" }
+      register: pwsh_check
+      changed_when: false
+    - name: Report PowerShell 7 state
+      ansible.builtin.debug:
+        msg: "[{{ inventory_hostname }}] {{ pwsh_check.stdout_lines | join(' | ') }}"
+      when: pwsh_check.stdout_lines is defined
+    - name: Install PowerShell 7 via winget when missing (best effort)
+      ansible.windows.win_shell: |
+        try {
+          $wg = (Get-Command winget -ErrorAction Stop).Source
+          & $wg install --id Microsoft.PowerShell -e --accept-package-agreements --accept-source-agreements --silent 2>&1 | Out-String | Write-Output
+          "WINGET_EXIT=$LASTEXITCODE"
+        } catch { "WINGET_FAILED: $($_.Exception.Message)" }
+      register: pwsh_winget
+      changed_when: false
+      when: pwsh_check.stdout is defined and ('PWSH_NOT_FOUND' in pwsh_check.stdout)
+    - name: Install PowerShell 7 via MSI when still missing
+      ansible.windows.win_shell: |
+        $ver = ''
+        try { $c = Get-Command pwsh -ErrorAction Stop; $ver = (& $c.Source --version 2>&1 | Select-Object -First 1) } catch { }
+        if ($ver -match 'PowerShell 7') { "MSI_SKIPPED: $ver"; exit 0 }
+        $url = 'https://github.com/PowerShell/PowerShell/releases/download/v7.5.4/PowerShell-7.5.4-win-x64.msi'
+        $msi = Join-Path $env:TEMP 'PowerShell-7.5.4-win-x64.msi'
+        curl.exe -L -o $msi $url 2>&1 | Out-String | Write-Output
+        $proc = Start-Process msiexec.exe -ArgumentList @('/i', $msi, '/qn', '/norestart', 'ADD_PATH=1') -Wait -PassThru
+        "MSI_EXIT=$($proc.ExitCode)"
+        $exe = 'C:\Program Files\PowerShell\7\pwsh.exe'
+        if (Test-Path $exe) { "PWSH_INSTALLED: $($(& $exe --version 2>&1 | Select-Object -First 1))" } else { "PWSH_INSTALL_FAILED" }
+      register: pwsh_msi
+      changed_when: "'PWSH_INSTALLED' in pwsh_msi.stdout"
+      when: pwsh_check.stdout is defined and ('PWSH_NOT_FOUND' in pwsh_check.stdout)
+    - name: Enable long paths
+      ansible.windows.win_regedit:
+        path: HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem
+        name: LongPathsEnabled
+        data: 1
+        type: dword
+        state: present
+    - name: Enable Developer Mode (development without license)
+      ansible.windows.win_regedit:
+        path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock
+        name: AllowDevelopmentWithoutDevLicense
+        data: 1
+        type: dword
+        state: present
+    - name: Enable Developer Mode (trusted apps / sideloading)
+      ansible.windows.win_regedit:
+        path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock
+        name: AllowAllTrustedApps
+        data: 1
+        type: dword
+        state: present
+    - name: Verify baseline state
+      ansible.windows.win_shell: |
+        $ver = ''
+        try { $c = Get-Command pwsh -ErrorAction Stop; $ver = (& $c.Source --version 2>&1 | Select-Object -First 1) } catch { }
+        if (-not ($ver -match 'PowerShell 7') -and (Test-Path 'C:\Program Files\PowerShell\7\pwsh.exe')) { $ver = (& 'C:\Program Files\PowerShell\7\pwsh.exe' --version 2>&1 | Select-Object -First 1) }
+        if (-not $ver) { $ver = 'pwsh NOT FOUND' }
+        $lp = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled
+        $dm = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Name AllowDevelopmentWithoutDevLicense -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense
+        "VERIFY pwsh=$ver LongPathsEnabled=$lp DevMode=$dm"
+      register: verify
+      changed_when: false
+    - name: Report verification
+      ansible.builtin.debug:
+        msg: "[{{ inventory_hostname }}] {{ verify.stdout_lines | join(' | ') }}"
+      when: verify.stdout_lines is defined

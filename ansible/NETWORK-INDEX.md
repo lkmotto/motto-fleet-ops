@@ -75,3 +75,11 @@ UPDATE 2026-12-11 night (Genie RD + UI look):
 - Genie File UI visual: Polar look-only saw desktop + open PowerShell w/ stale output (F:7 - old diag text; live count 5) + 4 Home Explorer previews that would not foreground. Single explorer PID 25388 confirmed via SSH. Hive fix stands (HKCU Network F/R/W + reads OK in her session). Visual confirmation still not captured - needs a clean foreground pass (close extra Home windows first, shell:MyComputer).
 ## Add a host
 Add a line under [fleet_ssh] in inventory.ini (+ groups), add its row above, run health, then repair.
+
+## Windows native baseline (2026-12-12)
+- Playbook: nsible/windows-native-baseline.yml (idempotent, stub-aware). Installs PowerShell 7 (winget, falls back to official MSI 7.5.4 when winget will not launch over SSH), sets LongPathsEnabled=1, AllowDevelopmentWithoutDevLicense=1, AllowAllTrustedApps=1.
+- Fleet state: ms01 PowerShell 7.7.1 (winget) + DevMode/long paths; mottoserver 7.7.1 (winget); bsbff4 7.5.4 (MSI fallback; winget present but unlaunchable from SSH sessions); legion 7.5.4 (MSI; WindowsApps pwsh stub shadowed - real binary in Program Files\PowerShell\7).
+- Run from WSL Debian control node with ANSIBLE_COLLECTIONS_PATH=/root/.venvs/ansible/share/ansible/collections (ansible.cfg ignored over /mnt/c). Legion self-target is unreachable from its own WSL (192.168.1.111:22 refused); apply legion changes over direct SSH.
+- WinRM (mottoserver_winrm:5986) tested 2026-12-12: firewall/transport reachable, auth fails (basic requires password, none in vault). SSH remains the fleet transport.
+- ms01 enrolled in [guest_servers] 2026-12-12; repair.yml now enforces ForceGuest=1/LimitBlankPasswordUse=0/Guest active there (verified by health.yml). repair.yml Report task hardened for --check (default [] guard).
+- Sandbox enabled on ms01 (Containers-DisposableClientVM, RestartNeeded=true); usable after reboot. Not available on legion (Windows 11 Home).
