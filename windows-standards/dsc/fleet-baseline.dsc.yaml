@@ -1,0 +1,28 @@
+# Fleet baseline - Windows native standards (adopted 2026-12-12)
+# Apply:  winget configure -f fleet-baseline.dsc.yaml --accept-configuration-agreements
+# Check:  winget configure validate -f fleet-baseline.dsc.yaml
+# Snapshot a host: winget configure export --all -o <host>.dsc.yaml --accept-source-agreements
+# Schema note: use the PowerShell/DSC document.json URL below. The older
+# microsoft/winget-cli configuration.schema.json URL is rejected by winget 1.30
+# ("Configuration file version ... is not known") - verified in pilot 2026-12-12.
+$schema: https://raw.githubusercontent.com/PowerShell/DSC/main/schemas/2023/08/config/document.json
+metadata:
+  winget:
+    processor:
+      identifier: dscv3
+resources:
+- name: PowerShell
+  type: Microsoft.WinGet/Package
+  properties:
+    id: Microsoft.PowerShell
+    source: winget
+- name: Git
+  type: Microsoft.WinGet/Package
+  properties:
+    id: Git.Git
+    source: winget
+- name: WindowsTerminal
+  type: Microsoft.WinGet/Package
+  properties:
+    id: Microsoft.WindowsTerminal
+    source: winget
