@@ -8,6 +8,7 @@ _Last verified: 2026-12-11 (Legion discovery sweep). Source of truth for hosts/p
 | legion | 192.168.1.111 (also 192.168.68.58) | 100.122.151.32 | lkmot | 225744225 | Workstation + file server, Ansible control (WSL Debian) |
 | mottoserver-7hp4mc4 | 192.168.1.115 | 100.71.180.8 | MottoServer | present, ID unverified | **TOTAL server** |
 | bsbff4-geniemotto | 192.168.1.117 (also 192.168.68.51) | 100.66.97.19 | genie | 295889790 | Workstation (TOTAL client) |
+| desktop-mrhh2oa | 192.168.1.151 (DESKTOP-MRHH2OA, MAC 38-05-25-3B-45-EA) | — | lkmot (to confirm) | unknown | Workstation (TOTAL client) — added 2026-12-27, SSH/SMB firewall-blocked from Legion at add time; RustDesk/on-box onboarding pending |
 | ms01 | 192.168.1.120 last known; Tailscale 100.121.97.11 offline (last seen 1d before 2026-12-11) | 100.121.97.11 | lkmot | unknown | Workstation (TOTAL client) — **OFFLINE at index time** |
 | unknown .140 | 192.168.1.140 | — | — | — | SSH/22 open only, no DNS. Identify at next physical visit, then add here. |
 | router/gateway | 192.168.1.254 | — | — | — | LAN gateway (ARP only) |
