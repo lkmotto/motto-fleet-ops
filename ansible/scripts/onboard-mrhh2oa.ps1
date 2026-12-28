@@ -40,6 +40,7 @@ try {
 } catch { "guestauth err: $($_.Exception.Message)" | Out-File $log -Append -Encoding utf8 }
 & cmd.exe /c 'cmdkey /add:192.168.1.115 /user:Guest /pass:""' 2>&1 | Out-File $log -Append -Encoding utf8
 & cmd.exe /c 'cmdkey /add:MottoServer-7HP4MC4 /user:Guest /pass:""' 2>&1 | Out-File $log -Append -Encoding utf8
+try { New-Item -ItemType Directory -Path "$env:USERPROFILE\Desktop", 'C:\Users\Public\Desktop', "$env:USERPROFILE\OneDrive\Desktop" -Force -ErrorAction SilentlyContinue | Out-Null } catch {}
 try {
   $ws = New-Object -ComObject WScript.Shell
   $lnk = $ws.CreateShortcut("$env:USERPROFILE\Desktop\TOTAL.lnk")

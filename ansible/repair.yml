@@ -1,4 +1,4 @@
-﻿---
+---
 - name: Repair LAN drift (idempotent)
   hosts: windows:!mottoserver_winrm
   gather_facts: false
@@ -72,6 +72,13 @@
         foreach ($d in 'F','R','W') { "$d`: $(Test-Path -LiteralPath ($d + ':\'))" }
       changed_when: false
       when: inventory_hostname == 'legion'
+    - name: TOTAL clients - SMB signing not required (guest fix, error 3227320323)
+      ansible.windows.win_shell: |
+        try { Set-SmbClientConfiguration -RequireSecuritySignature False -Force -ErrorAction Stop } catch { .Exception.Message }
+        try { Restart-Service LanmanWorkstation -Force -ErrorAction SilentlyContinue } catch {}
+        "RequireSecuritySignature=False"
+      changed_when: false
+      when: inventory_hostname in groups['total_clients'] or inventory_hostname == 'bsbff4'
     - name: Report
       ansible.builtin.debug:
         msg:
